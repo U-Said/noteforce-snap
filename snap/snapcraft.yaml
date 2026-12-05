@@ -1,0 +1,102 @@
+# Repackages the prebuilt NoteForce Linux x64 tarball of release v1.6.8 as a strict snap.
+# The release files are used unchanged; nothing is compiled here.
+#
+# Before each new release, change three lines: version, source, source-checksum.
+# Take the checksum from: gh release view <tag> -R U-Said/NoteForce-releases --json assets
+
+name: noteforce
+title: NoteForce
+base: core24
+version: '1.6.8'
+summary: Colored notes and checklists that sync across all your devices
+description: |
+  NoteForce is a fast note-taking app for colored notes and checklists.
+
+  Notes come in 10 colors and can be filtered and sorted by color. Checklists
+  support drag-to-reorder, and checked items move to the bottom. The text of a
+  locked note is encrypted on your device with your password (AES-256-GCM)
+  before it is sent, so the server cannot read it; the title, color and dates
+  are not encrypted. With a free account, an edit appears on your other devices
+  (Windows, macOS, Linux, Android and the web) within a couple of seconds.
+  Without a connection everything keeps working, and changes are sent once you
+  are back online.
+
+  Also included: undo/redo, archive, trash with restore, JSON backup export and
+  import, import of Google Keep notes from a Google Takeout archive, search, dark
+  theme, grid or list view, English and Russian interface, and keyboard shortcuts
+  (Ctrl+N, L, F, S, Z, Y, Esc). Optional one-time NoteForce Pro adds custom color
+  shades and names and reminders; on Linux a reminder arrives while NoteForce is
+  running. On Linux there is no tray icon and no spell check.
+
+# devel = the store refuses release to candidate/stable. Change to "stable" only
+# after the snap has been tested on a real Linux desktop (X11 and Wayland).
+grade: devel
+confinement: strict
+license: Proprietary
+compression: lzo
+icon: snap/gui/noteforce.png
+website: https://noteforce.app
+contact: https://github.com/U-Said/NoteForce-releases/issues
+issues: https://github.com/U-Said/NoteForce-releases/issues
+
+platforms:
+  amd64:
+
+slots:
+  # NoteForce is a unique GtkApplication (linux/runner/my_application.cc): it owns the
+  # session-bus name com.noteforce.app and exits with code 1 if it cannot register.
+  # Strict confinement denies owning a bus name unless the snap declares it here.
+  # The Snap Store needs a snap declaration for this name: the first upload goes to
+  # manual review (a request on forum.snapcraft.io, category store-requests).
+  # The alternative is a runner change to
+  # G_APPLICATION_NON_UNIQUE, after which this slot can be removed.
+  dbus-noteforce:
+    interface: dbus
+    bus: session
+    name: com.noteforce.app
+
+apps:
+  noteforce:
+    command: opt/noteforce/noteforce
+    common-id: com.noteforce.app
+    # gnome extension: GTK 3 / GLib runtime (content snap gnome-46-2404, which also ships
+    # libsecret-1.so.0 needed at load time), GPU (gpu-2404), desktop-launch command chain,
+    # plugs desktop, desktop-legacy, gsettings, opengl, wayland, x11. The desktop plug also
+    # covers xdg-open / OpenURI for outbound links, org.freedesktop.Notifications for
+    # reminders and the xdg-desktop-portal FileChooser used by backup export/import and
+    # Google Keep import, so no home plug is needed.
+    extensions: [gnome]
+    plugs:
+      - network   # Supabase sync over HTTPS and the Realtime WebSocket
+      # Not requested on purpose:
+      # - password-manager-service: flutter_secure_storage is used only to remember the
+      #   lock password for biometric unlock, and biometrics do not exist on Linux, so the
+      #   keyring is never read (only best-effort delete() calls with errors swallowed).
+      # - home: the file chooser goes through the portal.
+      # - URL handlers: sign-in is e-mail + password + 6-digit codes, no OAuth redirect;
+      #   noteforce:// is used only by Android widgets.
+    slots:
+      - dbus-noteforce
+
+parts:
+  noteforce:
+    plugin: dump
+    source: https://github.com/U-Said/NoteForce-releases/releases/download/v1.6.8/NoteForce-Linux.tar.gz
+    source-type: tar
+    source-checksum: sha256/41a011def67d42e320cc233dc81a46cb7933108129212cebfb86e96e47155454
+    # craft-parts strips the single top folder "NoteForce/" when it unpacks the tarball.
+    # Keep the bundle intact in one folder: the binary finds lib/ via RUNPATH $ORIGIN/lib
+    # and reads its window icon from data/flutter_assets/assets/icon/icon.png.
+    organize:
+      '*': opt/noteforce/
+    stage:
+      # install.sh writes a ~/.local/share/applications entry; the snap has its own.
+      - -opt/noteforce/install.sh
+      - -opt/noteforce/README.txt
+
+lint:
+  ignore:
+    # libdartjni.so (package:jni, Android only) needs libjvm.so. It is never loaded on
+    # Linux; keep the file as shipped and silence the missing-library warning.
+    - library:
+        - opt/noteforce/lib/libdartjni.so

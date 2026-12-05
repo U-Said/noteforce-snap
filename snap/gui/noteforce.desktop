@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=NoteForce
+GenericName=Notes
+GenericName[ru]=Заметки
+Comment=Notes and checklists synced across your devices
+Comment[ru]=Заметки и чек-листы с синхронизацией между устройствами
+Exec=noteforce
+Icon=${SNAP}/meta/gui/noteforce.png
+Terminal=false
+Categories=Office;Utility;
+Keywords=notes;note;checklist;todo;sticky;sync;
+StartupWMClass=com.noteforce.app
+StartupNotify=true
